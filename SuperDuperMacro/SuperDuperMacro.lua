@@ -414,9 +414,9 @@ function sdm_ReceiveLine(line, send1)
         nameLen, textLen = tonumber(nameLen), tonumber(textLen)
         local iconIndex = tonumber(icon)
         if not ValidVersion(ver) or not ValidVersion(minVer) or (kind ~= "b" and kind ~= "f" and kind ~= "s") or not nameLen or nameLen < 1 or nameLen > 1024 or not textLen or textLen > 1048576 or (icon ~= "nil" and (not iconIndex or iconIndex < 1 or iconIndex ~= math.floor(iconIndex))) then
-            return RejectReceive("malformed header")
+            return RejectReceive(sdm_L("Malformed header."))
         end
-        if sdm_CompareVersions(ver, sdm_minVersion) == 2 or sdm_CompareVersions(sdm_qian, minVer) == 2 then return RejectReceive("version") end
+        if sdm_CompareVersions(ver, sdm_minVersion) == 2 or sdm_CompareVersions(sdm_qian, minVer) == 2 then return RejectReceive(sdm_L("Incompatible version.")) end
         r.nameAndText, r.playerNameLen, r.textLen = payload, nameLen, textLen
         r.perCharacter, r.icon, r.type = scope ~= "nil", iconIndex or 1, kind
         if GetNumMacroIcons and r.icon > GetNumMacroIcons() then r.icon = 1 end
@@ -429,14 +429,14 @@ function sdm_ReceiveLine(line, send1)
     else return end
     local currLen = #r.nameAndText
     local expected = r.playerNameLen + r.textLen
-    if currLen > expected then return RejectReceive("payload too long") end
+    if currLen > expected then return RejectReceive(sdm_L("Payload too long.")) end
     sdm_sendReceiveFrame_receiveBar_statusBar:SetValue(currLen)
     if currLen == expected then
         r.name = r.nameAndText:sub(1, r.playerNameLen)
         r.text = r.nameAndText:sub(r.playerNameLen + 1)
         local ok, err = sdm_CheckDraft(r.type, r.text)
         if not ok then return RejectReceive(err) end
-        if (r.type == "b" or r.type == "f") and sdm_ContainsIllegalChars(r.name) then return RejectReceive("invalid name") end
+        if (r.type == "b" or r.type == "f") and sdm_ContainsIllegalChars(r.name) then return RejectReceive(sdm_L("Invalid name.")) end
         sdm_sendReceiveFrame_receiveBar_statusBar_text:SetText("|cffff9900"..sdm_L("Click \"Create\" to save").."|r")
         UIFrameFlash(sdm_newFrame_createButton_flash, 0.5, 0.5, 1e6, false)
         sdm_newFrame_input:EnableMouse(1)
@@ -1761,7 +1761,7 @@ sdm_eventFrame:SetScript("OnEvent", function (self, event, ...)
 				print("SDM: "..sdm_L("%s has accepted your macro.",arg4))
 			elseif txt==" recFailed" then --"Super Duper Macro recFailed","reason,version"
 				local version, reason = sdm_SplitString(arg2, ",", 1)
-				print("SDM: "..sdm_L("%s did not receive your macro. Reason: %s",arg4,tostring(reason or version or "Unknown")))
+				print("SDM: "..sdm_L("%s did not receive your macro. Reason: %s",arg4,tostring(reason or version or sdm_L("Unknown"))))
 				sdm_VersionReceived(version)
 			end
 		end

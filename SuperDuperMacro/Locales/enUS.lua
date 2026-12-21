@@ -130,4 +130,9 @@ SDM_Locales["enUS"] = {
     ["Check warnings in Tools > Preview."] = "Check warnings in Tools > Preview.",
     ["No saved errors."] = "No saved errors.",
     ["Conflicting native macro. No native changes made."] = "Conflicting native macro. No native changes made.",
+    ["Malformed header."] = "Malformed header.",
+    ["Incompatible version."] = "Incompatible version.",
+    ["Payload too long."] = "Payload too long.",
+    ["Invalid name."] = "Invalid name.",
+    ["Unknown"] = "Unknown",
 }
