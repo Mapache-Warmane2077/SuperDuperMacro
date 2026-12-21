@@ -51,7 +51,13 @@ end
 
 function sdm_MakeBlizzardMacro(ID, name, icon, text, perCharacter)
     if InCombatLockdown() then return false end
-    local index = sdm_GetMacroIndex(ID, perCharacter)
+    local index, conflict = sdm_GetMacroIndex(ID, perCharacter)
+    local prior=appliedMacros[ID]
+    if conflict or (index and prior and prior.body and GetMacroBody(index)~=prior.body)
+        or (index and not prior and GetMacroInfo(index)~=name and GetMacroBody(index)~=text) then
+        print("SDM: "..sdm_L("Conflicting native macro. No native changes made."))
+        return false
+    end
     if index then
         EditMacro(index, name, icon, text, 1, perCharacter)
     else
@@ -63,6 +69,13 @@ function sdm_MakeBlizzardMacro(ID, name, icon, text, perCharacter)
             print("SDM: " .. sdm_L("Could not create the Blizzard macro for %s.", name))
             return false
         end
+    end
+    -- EditMacro can reorder native slots. Verify the actual body before
+    -- replacing secure frames or announcing a new applied revision.
+    local written=sdm_GetMacroIndex(ID,perCharacter)
+    if not written or GetMacroBody(written)~=text then
+        print("SDM: "..sdm_L("Could not create the Blizzard macro for %s.",name))
+        return false
     end
     return true
 end
@@ -86,9 +99,14 @@ function sdm_GetMacroIndex(sdmID, perCharacter)
     local first, last = 1, 54
     if perCharacter == true then first = 37
     elseif perCharacter == false then last = 36 end
+    local found
     for i = first, last do
-        if sdm_GetSdmID(i) == sdmID then return i end
+        if sdm_GetSdmID(i) == sdmID then
+            if found then return nil,true end
+            found=i
+        end
     end
+    return found
 end
 
 function sdm_GetLinkText(nextName)
@@ -221,7 +239,7 @@ function sdm_SetUpMacro(mTab)
         if not fresh[oldName] then DisableMacroFrame(oldName) end
     end
     generatedFrames[id] = fresh
-    appliedMacros[id] = {type = mTab.type, text = mTab.text, icon = mTab.icon, extended = extended, ID = id, perCharacter = mTab.character ~= nil}
+    appliedMacros[id] = {body = body, type = mTab.type, text = mTab.text, icon = mTab.icon, extended = extended, ID = id, perCharacter = mTab.character ~= nil}
     return true
 end
 
@@ -241,13 +259,16 @@ end
 
 function sdm_RemoveMacroFrames(mTab)
     local id, kind, perCharacter = mTab.ID, mTab.type, mTab.character ~= nil
+    local applied=appliedMacros[id]
+    local expected=kind=="b" and (applied and applied.body or sdm_BuildMacroPlan(kind,id,mTab.text))
     reservedIDs[id] = true
     return sdm_DoOrQueue(function()
         for frameName in pairs(generatedFrames[id] or {}) do DisableMacroFrame(frameName) end
         generatedFrames[id], appliedMacros[id] = nil, nil
         if kind == "b" then
-            local index = sdm_GetMacroIndex(id, perCharacter)
-            if index then DeleteMacro(index) end
+            local index,conflict = sdm_GetMacroIndex(id, perCharacter)
+            if index and GetMacroBody(index)==expected then DeleteMacro(index)
+            elseif index or conflict then print("SDM: "..sdm_L("Conflicting native macro. No native changes made.")) end
         end
         reservedIDs[id] = nil
     end)
@@ -1269,18 +1290,18 @@ function sdm_CreateFolderButtonClicked()
 	sdm_CreateNew("c", name)
 	sdm_UpdateList()
 end
-function sdm_CreateNew(type, name, character, beforeInsert) --returns the mTab of the new macro
-	local mTab = {}
-	mTab.ID=0
-    -- Do not overwrite a native orphan or reuse an ID awaiting deletion.
+local function NextFreeID()
     local nativeIDs = {}
-    for i = 1, 54 do
-        local id = sdm_GetSdmID(i)
-        if id then nativeIDs[id] = true end
+    for i = 1,54 do
+        local id=sdm_GetSdmID(i)
+        if id then nativeIDs[id]=true end
     end
-    while sdm_macros[mTab.ID] or nativeIDs[mTab.ID] or reservedIDs[mTab.ID] do
-        mTab.ID = mTab.ID + 1
-    end
+    local id=0
+    while sdm_macros[id] or nativeIDs[id] or reservedIDs[id] do id=id+1 end
+    return id
+end
+function sdm_CreateNew(type, name, character, beforeInsert)
+    local mTab = {ID=NextFreeID()}
 	mTab.type=type
 	mTab.name=name
 	if type=="c" then
@@ -1536,6 +1557,56 @@ function sdm_DefaultMacroFrameLoaded()
 		end
 	end)
 end
+-- Re-index legacy arrays without dropping duplicate IDs or entire folders
+-- when the root list is missing. Preserve the order of intact lists.
+local function RestoreIndex()
+    local indexed,repair={},{}
+    for _,entry in pairs(sdm_macros) do
+        local id=entry.ID
+        if type(id)=="number" and id>=0 and id<math.huge and id==math.floor(id) and not indexed[id] then
+            indexed[id]=entry
+        else
+            repair[#repair+1]=entry
+        end
+    end
+    sdm_macros=indexed
+    for _,entry in ipairs(repair) do
+        entry.ID=NextFreeID()
+        indexed[entry.ID]=entry
+    end
+    local linked={}
+    local function keep(list,parent)
+        local ids={}
+        for _,id in ipairs(type(list)=="table" and list or {}) do
+            if indexed[id] and indexed[id].container==parent and not linked[id] then
+                ids[#ids+1]=id
+                linked[id]=true
+            end
+        end
+        return ids
+    end
+    for id,entry in pairs(indexed) do
+        local parent,seen=entry.container,{[id]=true}
+        while parent do
+            if seen[parent] or not indexed[parent] or indexed[parent].type~="c" then
+                entry.container=nil
+                break
+            end
+            seen[parent]=true
+            parent=indexed[parent].container
+        end
+    end
+    sdm_mainContents=keep(sdm_mainContents)
+    for id,entry in pairs(indexed) do
+        if entry.type=="c" then entry.contents=keep(entry.contents,id) end
+    end
+    for id,entry in pairs(indexed) do
+        if not linked[id] then
+            local folder=indexed[entry.container]
+            sdm_SortedInsert(folder and folder.contents or sdm_mainContents,entry)
+        end
+    end
+end
 SlashCmdList["SUPERDUPERMACRO"] = sdm_SlashHandler;
 SLASH_SUPERDUPERMACRO1 = "/sdm";
 sdm_countUpdateMacrosEvents=0
@@ -1595,7 +1666,7 @@ sdm_eventFrame:SetScript("OnEvent", function (self, event, ...)
 						v.ID=attempt
 					end
 					if v.character then
-						v.character.realm=v.character.server
+						v.character.realm=v.character.server or v.character.realm
 						v.character.server=nil
 					end
 					v.icon=1
@@ -1617,15 +1688,7 @@ sdm_eventFrame:SetScript("OnEvent", function (self, event, ...)
 				end
 			end
 		end
-		--Saving strips away numeric keys.  Now we have to put the macros back into their proper indices.
-		local savedMacros = sdm_macros
-		sdm_macros = {}
-		for _,v in pairs(savedMacros) do
-			sdm_macros[v.ID]=v
-		end
-		if sdm_mainContents==nil then
-			sdm_ResetContainers()
-		end
+        RestoreIndex()
 		sdm_iconSize=sdm_iconSize or 36
 		if not sdm_listFilters then
 			sdm_listFilters={b=true, f=true, s=true, global=true}
@@ -1640,21 +1703,8 @@ sdm_eventFrame:SetScript("OnEvent", function (self, event, ...)
         sdm_eventFrame:UnregisterEvent("PLAYER_ENTERING_WORLD")
         sdm_DoOrQueue(function()
             if not sdm_macros then return end
-            local seen, duplicate, misplaced = {}, {}, {}
-            for i = 1, 54 do
-                local id = sdm_GetSdmID(i)
-                local mTab = id and sdm_macros[id]
-                if mTab and not mTab.sdmDevOwner and mTab.type == "b" and sdm_UsedByThisChar(mTab) then
-                    if ((i > 36) == (mTab.character ~= nil)) then
-                        if seen[id] then duplicate[#duplicate + 1] = i else seen[id] = true end
-                    else misplaced[i] = id end
-                end
-            end
-            -- Only remove proven duplicates; never remove a native macro just
-            -- because its SavedVariables entry is missing.
-            for index, id in pairs(misplaced) do if seen[id] then duplicate[#duplicate + 1] = index end end
-            table.sort(duplicate)
-            for i = #duplicate, 1, -1 do DeleteMacro(duplicate[i]) end
+            -- A copied #sdm header does not prove ownership. Leave extra
+            -- native slots intact; setup rejects duplicate IDs in its scope.
             for _, mTab in pairs(sdm_macros) do
                 -- Interrupted tests remain inert until explicit recovery, even without DevTools.
                 if not mTab.sdmDevOwner and sdm_UsedByThisChar(mTab) then sdm_SetUpMacro(mTab) end

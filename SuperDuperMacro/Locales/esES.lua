@@ -129,4 +129,5 @@ SDM_Locales["esES"] = {
     ["Validation: %s"] = "Validación: %s",
     ["Check warnings in Tools > Preview."] = "Consulta avisos en Herramientas > Vista previa.",
     ["No saved errors."] = "No hay errores guardados.",
+    ["Conflicting native macro. No native changes made."] = "Conflicto con una macro nativa. No se aplicaron cambios a las macros nativas.",
 }
