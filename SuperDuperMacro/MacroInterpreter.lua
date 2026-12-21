@@ -19,7 +19,7 @@ local function SpellBookIndex(name, rank)
 end
 local function ResolveSpell(value, target)
     if type(value) ~= "string" or value == "" then return end
-    local clean = trim(value:gsub("^!", ""))
+    local clean = trim((value:gsub("^!", "")))
     if clean == "" or clean:lower() == "null" then return end
     local name, rank, texture = GetSpellInfo(clean)
     -- GetSpellName takes a numeric spellbook index, not a spell name.
@@ -48,6 +48,8 @@ end
 local function ResolveItem(value, target)
     if type(value) ~= "string" or value == "" then return end
     local name, bag, slot = SecureCmdItemParse(value)
+    -- 3.3.5 SecureCmdItemParse returns string captures, including bag "0".
+    bag, slot = tonumber(bag), tonumber(slot)
     local link, tex
     if bag ~= nil and slot ~= nil then
         link = GetContainerItemLink(bag, slot)
@@ -80,8 +82,10 @@ handlers.CASTSEQUENCE = function(msg)
     local sequence, target = SecureCmdOptionParse(msg)
     if not sequence or sequence == "" then return end
     local _, item, spell = QueryCastSequence(sequence)
-    if spell then return ResolveSpell(spell, target), true end
+    -- QueryCastSequence also returns an item's spell (sometimes "").
+    -- The item owns the icon, bag/slot and cooldown in that case.
     if item then return ResolveItem(item, target), true end
+    if spell then return ResolveSpell(spell, target), true end
     -- An active sequence with no resolvable next spell (e.g. null) is not
     -- a reason to display an unrelated later /use command.
     return nil, true
