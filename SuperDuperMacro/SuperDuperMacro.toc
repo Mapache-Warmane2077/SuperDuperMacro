@@ -1,0 +1,33 @@
+## Interface: 30300
+## Title: Super Duper Macro
+## Notes: Extended macros for WoW 3.3.5a. Updated by El Mapache Warmane.
+## Notes-esES: Macros extendidas para WoW 3.3.5a. Actualizado por El Mapache Warmane.
+## Notes-esMX: Macros extendidas para WoW 3.3.5a. Actualizado por El Mapache Warmane.
+## Notes-deDE: Erweiterte Makros für WoW 3.3.5a. Aktualisiert von El Mapache Warmane.
+## Notes-frFR: Macros étendues pour WoW 3.3.5a. Mis à jour par El Mapache Warmane.
+## Notes-ruRU: Расширенные макросы для WoW 3.3.5a. Обновлено El Mapache Warmane.
+## Notes-koKR: WoW 3.3.5a 확장 매크로. El Mapache Warmane 업데이트.
+## Notes-zhCN: WoW 3.3.5a 扩展宏。由 El Mapache Warmane 更新。
+## Notes-zhTW: WoW 3.3.5a 擴充巨集。由 El Mapache Warmane 更新。
+## Notes-ptBR: Macros estendidas para WoW 3.3.5a. Atualizado por El Mapache Warmane.
+## Author: hypehuman (original), El Mapache Warmane (WotLK update)
+## X-Maintainer: El Mapache Warmane
+## Version: 1.9.0
+## X-Release: RC4
+## SavedVariables: sdm_version, sdm_listFilters, sdm_iconSize, sdm_mainContents, sdm_macros, sdm_diagnostics
+Locales\Init.lua
+Locales\enUS.lua
+Locales\esES.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\ruRU.lua
+Locales\koKR.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
+Locales\ptBR.lua
+Locales\Core.lua
+SuperDuperMacro.lua
+SuperDuperMacro.xml
+MacroInterpreter.lua
+EditorTools.lua
+Diagnostics.lua
