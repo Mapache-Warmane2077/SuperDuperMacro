@@ -240,12 +240,10 @@ function sdm_GetAppliedMacro(id)
 end
 
 function sdm_RemoveMacroFrames(mTab)
-    local id, kind, name, perCharacter = mTab.ID, mTab.type, mTab.name, mTab.character ~= nil
+    local id, kind, perCharacter = mTab.ID, mTab.type, mTab.character ~= nil
     reservedIDs[id] = true
     return sdm_DoOrQueue(function()
         for frameName in pairs(generatedFrames[id] or {}) do DisableMacroFrame(frameName) end
-        DisableMacroFrame("sd" .. kind .. "_" .. name)
-        DisableMacroFrame("sdh" .. sdm_numToChars(id))
         generatedFrames[id], appliedMacros[id] = nil, nil
         if kind == "b" then
             local index = sdm_GetMacroIndex(id, perCharacter)
@@ -1271,7 +1269,7 @@ function sdm_CreateFolderButtonClicked()
 	sdm_CreateNew("c", name)
 	sdm_UpdateList()
 end
-function sdm_CreateNew(type, name, character) --returns the mTab of the new macro
+function sdm_CreateNew(type, name, character, beforeInsert) --returns the mTab of the new macro
 	local mTab = {}
 	mTab.ID=0
     -- Do not overwrite a native orphan or reuse an ID awaiting deletion.
@@ -1283,7 +1281,6 @@ function sdm_CreateNew(type, name, character) --returns the mTab of the new macr
     while sdm_macros[mTab.ID] or nativeIDs[mTab.ID] or reservedIDs[mTab.ID] do
         mTab.ID = mTab.ID + 1
     end
-	sdm_macros[mTab.ID]=mTab
 	mTab.type=type
 	mTab.name=name
 	if type=="c" then
@@ -1306,8 +1303,11 @@ function sdm_CreateNew(type, name, character) --returns the mTab of the new macr
 			end
 		end
 		mTab.character=character
-		sdm_SetUpMacro(mTab)
 	end
+    -- Register temporary ownership before publishing or touching native slots.
+    if beforeInsert then beforeInsert(mTab) end
+    sdm_macros[mTab.ID]=mTab
+    if type=="b" or type=="f" then sdm_SetUpMacro(mTab) end
 	sdm_ChangeContainer(mTab, nil)
 	return mTab
 end
@@ -1644,7 +1644,7 @@ sdm_eventFrame:SetScript("OnEvent", function (self, event, ...)
             for i = 1, 54 do
                 local id = sdm_GetSdmID(i)
                 local mTab = id and sdm_macros[id]
-                if mTab and mTab.type == "b" and sdm_UsedByThisChar(mTab) then
+                if mTab and not mTab.sdmDevOwner and mTab.type == "b" and sdm_UsedByThisChar(mTab) then
                     if ((i > 36) == (mTab.character ~= nil)) then
                         if seen[id] then duplicate[#duplicate + 1] = i else seen[id] = true end
                     else misplaced[i] = id end
@@ -1656,7 +1656,8 @@ sdm_eventFrame:SetScript("OnEvent", function (self, event, ...)
             table.sort(duplicate)
             for i = #duplicate, 1, -1 do DeleteMacro(duplicate[i]) end
             for _, mTab in pairs(sdm_macros) do
-                if sdm_UsedByThisChar(mTab) then sdm_SetUpMacro(mTab) end
+                -- Interrupted tests remain inert until explicit recovery, even without DevTools.
+                if not mTab.sdmDevOwner and sdm_UsedByThisChar(mTab) then sdm_SetUpMacro(mTab) end
             end
         end)
 	elseif event=="ADDON_LOADED" then
