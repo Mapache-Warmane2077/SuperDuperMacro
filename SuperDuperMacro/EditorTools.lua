@@ -133,15 +133,11 @@ function sdm_EditorDraftChanged()
 end
 function sdm_GetEditorIssue() return lastIssue end
 function sdm_ShowValidationIssue(entry,text,code,line)
-    if sdm_macros and sdm_macros[sdm_currentEdit]==entry then
+    local edit=sdm_mainFrame_editScrollFrame_text
+    if sdm_macros and sdm_macros[sdm_currentEdit]==entry and edit and edit:GetText()==text then
         lastIssue={code=code,line=line or 1}
-        -- Keep cursor/selection intact until user explicitly asks for preview.
-        if sdm_editorStatus then
-            sdm_UpdateEditorStatus()
-            local label=sdm_editorStatus:GetText() or ""
-            sdm_editorStatus:SetTextColor(1,.28,.28)
-            if code~="line_too_long" then sdm_editorStatus:SetText(label.." | "..sdm_L("Error on line %d.",line or 1)) end
-        end
+        sdm_UpdateEditorStatus()
+        sdm_mainFrame_saveButton:Disable()
     end
 end
 local function Dialog(name,w,h,title)

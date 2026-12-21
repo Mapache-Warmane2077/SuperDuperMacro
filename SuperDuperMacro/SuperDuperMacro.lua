@@ -1245,9 +1245,9 @@ function sdm_Edit(mTab, text)
 end
 function sdm_OnEditorChanged(self)
     if sdm_EditorDraftChanged then sdm_EditorDraftChanged() end
-    sdm_UpdateEditorStatus()
+    local canSave=sdm_UpdateEditorStatus()
     local mTab = sdm_macros and sdm_macros[sdm_currentEdit]
-    if mTab and mTab.type ~= "c" and mTab.text ~= self:GetText() then
+    if canSave and mTab and mTab.type ~= "c" and mTab.text ~= self:GetText() then
         sdm_mainFrame_saveButton:Enable()
     else
         sdm_mainFrame_saveButton:Disable()
@@ -1817,7 +1817,8 @@ local function FitTitle(title)
     title:SetHeight(height)
     local top=54+height
     scroll:SetPoint("TOPLEFT",main,"TOPLEFT",scroll.sdmEditorX or 332,-top)
-    sdm_mainFrame_editScrollFrame_text:SetHeight(math.max(100,main:GetHeight()-top-64))
+    scroll.sdmEditorTop=top
+    sdm_mainFrame_editScrollFrame_text:SetHeight(math.max(100,main:GetHeight()-top-(scroll.sdmEditorBottom or 82)))
     if measured>height then
         if not titleHint then
             titleHint=CreateFrame("Frame",nil,main)
@@ -1861,12 +1862,12 @@ function sdm_LayoutEditor()
     -- On unusually narrow skins leave a usable editor instead of a negative width.
     x = math.min(x, math.max(260, main:GetWidth() - 220))
     scroll:ClearAllPoints()
-    scroll.sdmEditorX=x
+    scroll.sdmEditorX,scroll.sdmEditorTop,scroll.sdmEditorBottom=x,74,82
     scroll:SetPoint("TOPLEFT", main, "TOPLEFT", x, -74)
-    scroll:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", -38, 64)
+    scroll:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", -38, scroll.sdmEditorBottom)
     local edit = sdm_mainFrame_editScrollFrame_text
     edit:SetWidth(math.max(100, main:GetWidth() - x - 38))
-    edit:SetHeight(math.max(100, main:GetHeight() - 138))
+    edit:SetHeight(math.max(100, main:GetHeight() - 156))
     local background = sdm_mainFrame_editBackground
     background:ClearAllPoints()
     background:SetPoint("TOPLEFT", scroll, "TOPLEFT", -5, 5)
@@ -1882,9 +1883,9 @@ function sdm_LayoutEditor()
         status:ClearAllPoints()
         status:SetPoint("BOTTOMLEFT", main, "BOTTOMLEFT", x, 39)
         status:SetWidth(math.max(100, main:GetWidth() - x - 12))
-        status:SetHeight(18)
+        status:SetHeight(34)
         status:SetJustifyH("LEFT")
-        if status.SetWordWrap then status:SetWordWrap(false) end
+        if status.SetWordWrap then status:SetWordWrap(true) end
     end
     sdm_UpdateEditorTitle()
     sdm_UpdateEditorStatus()
@@ -1910,28 +1911,61 @@ local function GetDraft()
     return entry, edit:GetText() or ""
 end
 
+-- Total length and the per-line budget are independent. A skin may increase
+-- font height or narrow the editor. Reserve enough room for actual wrapping.
+local function FitCounter(status)
+    local main,scroll=sdm_mainFrame,sdm_mainFrame_editScrollFrame
+    if not main or not scroll or not main:IsShown() then return end
+    status:SetHeight(0)
+    local measured=math.ceil(status.GetStringHeight and status:GetStringHeight() or 0)
+    local height=math.max(34,measured+2)
+    status:SetHeight(height)
+    local bottom=39+height+9
+    if scroll.sdmEditorBottom~=bottom then
+        scroll.sdmEditorBottom=bottom
+        scroll:SetPoint("BOTTOMRIGHT",main,"BOTTOMRIGHT",-38,bottom)
+        sdm_mainFrame_editScrollFrame_text:SetHeight(math.max(100,main:GetHeight()-(scroll.sdmEditorTop or 74)-bottom))
+    end
+end
+
 function sdm_UpdateEditorStatus()
     local status = sdm_editorStatus
-    if not status then return end
+    if not status then return false end
     local entry, text = GetDraft()
-    if not entry then status:Hide(); return end
-    local stats = sdm_TextStats(text)
-    local label = string.format("%s: %d | %s: %d", sdm_L("Chars"), stats.chars, sdm_L("Bytes"), stats.bytes)
-    if entry.type == "b" or entry.type == "f" then
-        label = label .. string.format(" | %s: %d/1023 | %s: %d", sdm_L("Max line"), stats.longest, sdm_L(stats.remaining >= 0 and "Left" or "Over"), math.abs(stats.remaining))
-        if stats.remaining < 0 or text:find("\000", 1, true) then
-            status:SetTextColor(1, .28, .28)
-        elseif stats.remaining <= 50 then
-            status:SetTextColor(1, .78, .25)
-        else
-            status:SetTextColor(.65, .90, .65)
-        end
+    if not entry then status:Hide(); return false end
+    local stats=sdm_TextStats(text)
+    local script=entry.type=="s"
+    local total=string.format("%s   %s: %d  |  %s: %d",sdm_L("Total"),sdm_L("Chars"),stats.chars,sdm_L("Bytes"),stats.bytes)
+    local details
+    local blocked=not script and stats.remaining<0
+    if script then
+        details=sdm_L("Lua script (no per-line limit)")
     else
-        label = label .. " | " .. sdm_L("Lua script (no per-line limit)")
-        status:SetTextColor(.82, .82, .82)
+        details=string.format("%s #%d: %d/1023 %s  |  %s: %d",sdm_L("Max line"),stats.line,stats.longest,
+            sdm_L("Bytes"),sdm_L(stats.remaining>=0 and "Left" or "Over"),math.abs(stats.remaining))
     end
-    status:SetText(label)
+    -- Never compile Lua on each keystroke. The full validator also runs on
+    -- explicit checks and every save path, including popup and direct calls.
+    local issue=sdm_GetEditorIssue and sdm_GetEditorIssue()
+    local nul=NulLine(text)
+    if nul then
+        details=sdm_L("Line %d",nul).."  |  "..sdm_L(script and "Script contains a NUL byte." or "Macro text contains a NUL byte.")
+        blocked=true
+    elseif script and text:byte(1)==27 then
+        details=sdm_L("Binary Lua chunks are not supported.")
+        blocked=true
+    elseif issue and issue.code=="lua_syntax" then
+        details=sdm_L("Error on line %d.",issue.line or 1)
+        blocked=true
+    end
+    if blocked then status:SetTextColor(1,.28,.28)
+    elseif script then status:SetTextColor(.82,.82,.82)
+    elseif stats.remaining<=50 then status:SetTextColor(1,.78,.25)
+    else status:SetTextColor(.65,.90,.65) end
+    status:SetText(total.."\n"..details)
     status:Show()
+    FitCounter(status)
+    return not blocked
 end
 
 function sdm_CheckEditor()
