@@ -3,6 +3,7 @@
 local appliedMacros = {}
 local generatedFrames = {}
 local reservedIDs = {}
+local titleHint
 
 function sdm_SlashHandler(command)
 	if command=="" then
@@ -113,10 +114,18 @@ function sdm_GetLinkText(nextName)
     return "/click [btn:5]"..nextName.." Button5;[btn:4]"..nextName.." Button4;[btn:3]"..nextName.." MiddleButton;[btn:2]"..nextName.." RightButton;"..nextName
 end
 
+local function NulLine(text)
+    local pos=text:find("\000",1,true)
+    if pos then
+        local _,breaks=text:sub(1,pos-1):gsub("\r\n","\n"):gsub("[\r\n]","")
+        return breaks+1
+    end
+end
 function sdm_ValidateMacroText(kind, text)
     if type(text) ~= "string" then return false, sdm_L("Invalid macro text."), "invalid_text" end
     if kind ~= "b" and kind ~= "f" then return true end
-    if text:find("\000", 1, true) then return false, sdm_L("Macro text contains a NUL byte."), "nul_byte" end
+    local nul=NulLine(text)
+    if nul then return false, sdm_L("Macro text contains a NUL byte."), "nul_byte", nul end
     local lineNumber = 0
     for line in (text:gsub("\r\n", "\n"):gsub("\r", "\n") .. "\n"):gmatch("([^\n]*)\n") do
         lineNumber = lineNumber + 1
@@ -149,7 +158,8 @@ function sdm_CheckDraft(kind, text)
     local ok, err, code, line = sdm_ValidateMacroText(kind, text)
     if not ok then return false, err, code, line end
     if kind == "s" then
-        if text:find("\000", 1, true) then return false, sdm_L("Script contains a NUL byte."), "nul_byte" end
+        local nul=NulLine(text)
+        if nul then return false, sdm_L("Script contains a NUL byte."), "nul_byte", nul end
         if text:byte(1) == 27 then return false, sdm_L("Binary Lua chunks are not supported."), "binary_lua", 1 end
         local compiler = loadstring
         -- load accepts text only in Lua 5.2+, used by the offline harness.
@@ -662,6 +672,7 @@ function sdm_SelectItem(newCurrentEdit)
 		sdm_sendReceiveFrame_sendButton:Disable()
 		sdm_containerInstructions:Hide()
 		sdm_currentTitle:Hide()
+        if titleHint then titleHint:Hide() end
         sdm_UpdateEditorStatus()
 	else
 		sdm_mainFrame_editScrollFrame_text:ClearFocus()
@@ -1788,6 +1799,33 @@ layoutDriver:SetScript("OnUpdate", function(self)
     self:Hide()
     if layoutPending then layoutPending = nil; sdm_LayoutEditor() end
 end)
+local function FitTitle(title)
+    local main,scroll=sdm_mainFrame,sdm_mainFrame_editScrollFrame
+    if not main:IsShown() or not scroll then return end
+    if title.SetWordWrap then title:SetWordWrap(true) end
+    if title.SetNonSpaceWrap then title:SetNonSpaceWrap(true) end
+    title:SetHeight(0)
+    local measured=math.ceil(title.GetStringHeight and title:GetStringHeight() or 0)
+    local height=math.min(72,math.max(20,measured+2))
+    title:SetHeight(height)
+    local top=54+height
+    scroll:SetPoint("TOPLEFT",main,"TOPLEFT",scroll.sdmEditorX or 332,-top)
+    sdm_mainFrame_editScrollFrame_text:SetHeight(math.max(100,main:GetHeight()-top-64))
+    if measured>height then
+        if not titleHint then
+            titleHint=CreateFrame("Frame",nil,main)
+            titleHint:SetAllPoints(title)
+            titleHint:EnableMouse(true)
+            titleHint:SetScript("OnEnter",function(self)
+                GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+                GameTooltip:AddLine(title:GetText(),1,1,1,true)
+                GameTooltip:Show()
+            end)
+            titleHint:SetScript("OnLeave",function() GameTooltip:Hide() end)
+        end
+        titleHint:Show()
+    elseif titleHint then titleHint:Hide() end
+end
 function sdm_UpdateEditorTitle()
     local title = sdm_currentTitle
     local mTab = sdm_macros and sdm_macros[sdm_currentEdit]
@@ -1798,6 +1836,7 @@ function sdm_UpdateEditorTitle()
     -- Do not substitute an abbreviated string for the real title.
     title:SetText(value)
     title:SetTextColor(sdm_GetColor(mTab.type))
+    FitTitle(title)
 end
 function sdm_LayoutEditor()
     local main, scroll, left = sdm_mainFrame, sdm_mainFrame_editScrollFrame, sdm_mainFrame_macrosScroll
@@ -1809,10 +1848,13 @@ function sdm_LayoutEditor()
     about:SetPoint("TOPRIGHT", main, "TOPRIGHT", -30, -14)
     sdm_mainFrameTitle:ClearAllPoints()
     sdm_mainFrameTitle:SetPoint("TOP", main, "TOP", 0, -18)
+    -- Tools occupies the rightmost 285 units including its margin.
+    sdm_mainFrameTitle:SetWidth(math.max(100,main:GetWidth()-590))
     if left:GetRight() and main:GetLeft() then x = math.max(x, left:GetRight() - main:GetLeft() + 34) end
     -- On unusually narrow skins leave a usable editor instead of a negative width.
     x = math.min(x, math.max(260, main:GetWidth() - 220))
     scroll:ClearAllPoints()
+    scroll.sdmEditorX=x
     scroll:SetPoint("TOPLEFT", main, "TOPLEFT", x, -74)
     scroll:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", -38, 64)
     local edit = sdm_mainFrame_editScrollFrame_text
@@ -1828,8 +1870,6 @@ function sdm_LayoutEditor()
     sdm_currentTitle:SetHeight(20)
     sdm_currentTitle:SetJustifyH("CENTER")
     sdm_currentTitle:SetJustifyV("MIDDLE")
-    if sdm_currentTitle.SetWordWrap then sdm_currentTitle:SetWordWrap(false) end
-    if sdm_currentTitle.SetNonSpaceWrap then sdm_currentTitle:SetNonSpaceWrap(false) end
     local status = sdm_editorStatus
     if status then
         status:ClearAllPoints()
@@ -1847,6 +1887,11 @@ function sdm_RequestLayout()
     layoutPending = true
     layoutDriver:Show()
 end
+pcall(layoutDriver.RegisterEvent,layoutDriver,"UI_SCALE_CHANGED")
+pcall(layoutDriver.RegisterEvent,layoutDriver,"DISPLAY_SIZE_CHANGED")
+layoutDriver:SetScript("OnEvent",function()
+    if sdm_mainFrame and sdm_mainFrame:IsShown() then sdm_RequestLayout() end
+end)
 
 
 -- Counter and diagnostics are deliberately independent of the secure macro

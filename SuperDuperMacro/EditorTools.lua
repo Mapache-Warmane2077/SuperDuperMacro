@@ -86,11 +86,13 @@ local function LuaColorLine(raw,state)
 end
 local function MacroColorLine(raw)
     local indent,head,rest=raw:match("^(%s*)([/#][^%s]+)(.*)$")
+    local key=head and head:lower()
+    if raw:match("^%s*#") and key~="#show" and key~="#showtooltip" then return Color(raw,"79b98b") end
     if not head then return Escape(raw) end
     local hue=head:sub(1,1)=="#" and "79b98b" or "83c8ff"
     local out={Escape(indent),Color(head,hue)}
     local pos=1
-    if head:sub(1,1)=="/" and conditionAliases[head:lower()] then
+    if key=="#show" or key=="#showtooltip" or conditionAliases[key] then
         while true do
             local first,last=rest:find("%b[]",pos)
             if not first then break end
