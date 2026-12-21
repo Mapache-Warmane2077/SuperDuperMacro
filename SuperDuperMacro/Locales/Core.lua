@@ -18,7 +18,7 @@ local bindings = {
     {"sdm_mainFrame_collapseAllButton_text","All"},
     {"sdm_mainFrame_saveButton","Save"},
     {"sdm_mainFrame_deleteButton","Delete"},
-    {"sdm_mainFrame_getLinkButton","Usage..."},
+    {"sdm_mainFrame_getLinkButton","Usage"},
     {"sdm_mainFrame_changeIconButton","Change Name/Icon"},
     {"sdm_mainFrame_newFolderButton","New Folder"},
     {"sdm_mainFrame_linkToMacroFrame","Standard Macros"},
@@ -70,7 +70,7 @@ SDM_TEXT_3 = sdm_L("Filters:")
 SDM_TEXT_4 = sdm_L("All")
 SDM_TEXT_5 = sdm_L("Save")
 SDM_TEXT_6 = sdm_L("Delete")
-SDM_TEXT_7 = sdm_L("Usage...")
+SDM_TEXT_7 = sdm_L("Usage")
 SDM_TEXT_8 = sdm_L("Change Name/Icon")
 SDM_TEXT_9 = sdm_L("New Folder")
 SDM_TEXT_10 = sdm_L("Standard Macros")

@@ -533,17 +533,27 @@ function sdm_About()
 	print("Super Duper Macro "..tostring(sdm_version or sdm_qian).." RC5 - "..sdm_L("Original author: hypehuman. Updated by El Mapache Warmane for WoW 3.3.5a."))
     print("SDM: /sdm test | /sdm check | /sdm report | /sdm tools | /sdm preview")
 end
+-- WotLK UIDropDownMenu_SetWidth reserves 25 units for the arrow.
+-- Re-measure the unwrapped text after a skin replaces the font.
+local function FitDropdown(dropdown,minimum)
+    if not dropdown then return end
+    local text=_G[dropdown:GetName().."Text"]
+    if not text or not text:GetText() then return end
+    text:SetWidth(0)
+    local width=math.max(minimum,math.ceil(text:GetStringWidth())+31)
+    UIDropDownMenu_SetWidth(dropdown,width)
+end
 function sdm_TypeDropdownLoaded(self)
 	self:SetScript("OnShow", nil)
 	UIDropDownMenu_Initialize(self, sdm_InitializeTypeDropdown);
 	UIDropDownMenu_SetText(self, sdm_L("Type"));
-	UIDropDownMenu_SetWidth(self, 52);
+	FitDropdown(self,58)
 end
 function sdm_CharDropdownLoaded(self)
 	self:SetScript("OnShow", nil)
 	UIDropDownMenu_Initialize(self, sdm_InitializeCharDropdown);
 	UIDropDownMenu_SetText(self, sdm_L("Character"));
-	UIDropDownMenu_SetWidth(self, 75);
+	FitDropdown(self,100)
 end
 function sdm_InitializeTypeDropdown()
 	local info = UIDropDownMenu_CreateInfo();
@@ -829,8 +839,9 @@ function sdm_UpdateList()
 			listItem:SetPoint("LEFT")
 			listItem.highlight = listItem:CreateTexture(nil, "BACKGROUND")
 			listItem.highlight:SetAllPoints(listItem)
-			listItem.highlight:SetTexture("Interface\\QuestFrame\\UI-QuestLogTitleHighlight")
-			listItem.highlight:SetBlendMode("ADD")
+            -- A bright additive selection obscures white text on dark skins.
+            listItem.highlight:SetTexture(1,1,1,1)
+            listItem.highlight:SetBlendMode("BLEND")
 			listItem.highlight:Hide()
 			listItem:SetScript("OnEnter", sdm_ListItemEntered)
 			listItem:SetScript("OnLeave", sdm_ListItemLeft)
@@ -891,7 +902,7 @@ function sdm_UpdateList()
 		listItem.index=mTab.ID
 		if listItem.index==sdm_currentEdit then
 			sdm_currentListItem = listItem
-			listItem.highlight:SetVertexColor(sdm_GetColor(mTab.type))
+			listItem.highlight:SetVertexColor(.10,.21,.29,.94)
 			listItem.highlight:Show()
 			listItem.text:SetTextColor(sdm_GetColor(nil))
 		else
@@ -1854,10 +1865,23 @@ function sdm_LayoutEditor()
     local about = sdm_mainFrame_aboutButton
     about:ClearAllPoints()
     about:SetPoint("TOPRIGHT", main, "TOPRIGHT", -30, -14)
+    local origin=main:GetLeft() or 0
+    local link,tools=sdm_mainFrame_linkToMacroFrame,sdm_mainFrame_toolsButton
+    local first=(link and link:GetRight() or origin+188)-origin+10
+    local last=(tools and tools:GetLeft() or origin+main:GetWidth()-285)-origin-10
+    if last-first<120 then first,last=198,main:GetWidth()-295 end
+    local width=math.max(1,math.min(220,last-first))
+    local center=math.max(first+width/2,math.min(main:GetWidth()/2,last-width/2))
     sdm_mainFrameTitle:ClearAllPoints()
-    sdm_mainFrameTitle:SetPoint("TOP", main, "TOP", 0, -18)
-    -- Tools occupies the rightmost 285 units including its margin.
-    sdm_mainFrameTitle:SetWidth(math.max(100,main:GetWidth()-590))
+    sdm_mainFrameTitle:SetPoint("TOP",main,"TOP",center-main:GetWidth()/2,-18)
+    sdm_mainFrameTitle:SetWidth(width)
+    FitDropdown(sdm_mainFrame_charFilterDropdown,100)
+    FitDropdown(sdm_mainFrame_typeFilterDropdown,58)
+    local filter,all=sdm_mainFrame_typeFilterDropdown_Text,sdm_mainFrame_collapseAllButton_text
+    if filter and all then
+        filter:Show()
+        if filter:GetLeft() and all:GetRight() and filter:GetLeft()<all:GetRight()+5 then filter:Hide() end
+    end
     if left:GetRight() and main:GetLeft() then x = math.max(x, left:GetRight() - main:GetLeft() + 34) end
     -- On unusually narrow skins leave a usable editor instead of a negative width.
     x = math.min(x, math.max(260, main:GetWidth() - 220))
