@@ -127,14 +127,17 @@ end
 function sdm_AppendErrorReport(lines)
     local d=sdm_InitDiagnostics()
     local enabled,count,installed=sdm_ErrorCaptureStatus()
-    lines[#lines+1]="Automatic error capture: "..(enabled and "enabled" or "disabled").." | handler active: "..tostring(installed)
-    lines[#lines+1]="Recorded internal error groups: "..count
+    lines[#lines+1]=sdm_L("Automatic error capture")..": "..sdm_YesNo(enabled).." | "..sdm_L("Active handler")..": "..sdm_YesNo(installed)
+    lines[#lines+1]=sdm_L("Error log: %d distinct entries.",count)
     for _,e in ipairs(d.errors) do
-        lines[#lines+1]=string.format("%s | %s | %s | count=%d | first=%s | last=%s",e.version,e.location,e.category,e.count,tostring(e.first),tostring(e.last))
-        if e.frames and #e.frames>0 then lines[#lines+1]="  SDM locations: "..table.concat(e.frames," > ") end
+        lines[#lines+1]=string.format("%s | %s | %s | %s=%d | %s=%s | %s=%s",e.version,e.location,e.category,
+            sdm_L("Count"),e.count,sdm_L("First"),tostring(e.first),sdm_L("Last"),tostring(e.last))
+        if e.frames and #e.frames>0 then lines[#lines+1]="  "..sdm_L("SDM locations")..": "..table.concat(e.frames," > ") end
     end
-    if d.lastValidation then local v=d.lastValidation; lines[#lines+1]=string.format("Last persisted rejection: %s | %s | %s | bytes=%d | longest=%d | line=%d",v.version,v.code,v.kind,v.bytes,v.longest,v.line) end
-    lines[#lines+1]="Privacy: only SDM locations/categories/counts; exact Lua error may be attached separately. Nothing is sent."
+    if d.lastValidation then
+        lines[#lines+1]=sdm_L("Last persisted rejection")..": "..d.lastValidation.version.." | "..sdm_ValidationDetails(d.lastValidation)
+    end
+    lines[#lines+1]=sdm_L("Nothing is sent automatically. Share only this report, never your macros file.")
 end
 local f=CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")

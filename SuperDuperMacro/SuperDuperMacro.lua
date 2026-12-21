@@ -1954,9 +1954,13 @@ function sdm_CheckEditor()
     return true, code
 end
 
-local function YesNo(value) return value and "yes" or "no" end
+function sdm_YesNo(value) return value and sdm_L("yes") or sdm_L("no") end
+function sdm_ValidationDetails(v)
+    return string.format("%s | %s: %s | %s: %d | %s: %d | %s",v.code,sdm_L("Type"),v.kind,
+        sdm_L("Bytes"),v.bytes,sdm_L("Max line"),v.longest,sdm_L("Line %d",v.line))
+end
 function sdm_BuildReport()
-    local version, build, interface = "unknown", "unknown", "unknown"
+    local version, build, interface = sdm_L("Unknown"), sdm_L("Unknown"), sdm_L("Unknown")
     if GetBuildInfo then
         local v, b, _, i = GetBuildInfo()
         version, build, interface = tostring(v or version), tostring(b or build), tostring(i or interface)
@@ -1964,32 +1968,31 @@ function sdm_BuildReport()
     local result = RunBasicChecks()
     local lines = {
         "Super Duper Macro " .. tostring(sdm_qian or "1.9.0") .. " RC5",
-        "WotLK update by El Mapache Warmane",
-        "Client: " .. version .. " | Build: " .. build .. " | Interface: " .. interface,
-        "Locale: " .. tostring(GetLocale and GetLocale() or "unknown"),
-        "ElvUI: " .. YesNo(IsAddOnLoaded and IsAddOnLoaded("ElvUI")) .. " | AddOnSkins: " .. YesNo(IsAddOnLoaded and (IsAddOnLoaded("ElvUI_AddOnSkins") or IsAddOnLoaded("AddOnSkins"))),
-        "Combat lockdown: " .. YesNo(InCombatLockdown()),
-        "Basic self-test: " .. (result and "PASS" or "FAIL"),
+        sdm_L("Original author: hypehuman. Updated by El Mapache Warmane for WoW 3.3.5a."),
+        sdm_L("Client")..": "..version.." | "..sdm_L("Build")..": "..build.." | "..sdm_L("Interface")..": "..interface,
+        sdm_L("Locale")..": "..tostring(GetLocale and GetLocale() or sdm_L("Unknown")),
+        "ElvUI: "..sdm_YesNo(IsAddOnLoaded and IsAddOnLoaded("ElvUI")).." | AddOnSkins: "..sdm_YesNo(IsAddOnLoaded and (IsAddOnLoaded("ElvUI_AddOnSkins") or IsAddOnLoaded("AddOnSkins"))),
+        sdm_L("Combat lockdown")..": "..sdm_YesNo(InCombatLockdown()),
+        sdm_L("Basic self-test")..": "..(result and "PASS" or "FAIL"),
     }
-    if GetCVar then lines[#lines + 1] = "UI scale: " .. tostring(GetCVar("uiScale")) .. " | Use scale: " .. tostring(GetCVar("useUiScale")) end
-    if GetScreenWidth and GetScreenHeight then lines[#lines + 1] = string.format("UI dimensions: %.0f x %.0f", GetScreenWidth(), GetScreenHeight()) end
-    local entry, text = GetDraft()
+    if GetCVar then lines[#lines+1]=sdm_L("UI scale")..": "..tostring(GetCVar("uiScale")).." | "..sdm_L("Use scale")..": "..tostring(GetCVar("useUiScale")) end
+    if GetScreenWidth and GetScreenHeight then lines[#lines+1]=sdm_L("UI dimensions")..string.format(": %.0f x %.0f",GetScreenWidth(),GetScreenHeight()) end
+    local entry,text=GetDraft()
     if entry then
-        local stats = sdm_TextStats(text)
-        local ok, _, code = sdm_CheckDraft(entry.type, text)
-        lines[#lines + 1] = "Selected type: " .. entry.type
-        lines[#lines + 1] = string.format("Draft: %d chars | %d bytes | longest line: %d bytes (line %d)", stats.chars, stats.bytes, stats.longest, stats.line)
-        lines[#lines + 1] = "Draft validation: " .. tostring(code or (ok and "ok" or "failed"))
-        lines[#lines + 1] = "Unsaved changes: " .. YesNo(entry.text ~= text)
+        local stats=sdm_TextStats(text)
+        local ok,_,code=sdm_CheckDraft(entry.type,text)
+        lines[#lines+1]=sdm_L("Selected type")..": "..entry.type
+        lines[#lines+1]=sdm_L("Draft")..sdm_L(" (%d chars, %d bytes).",stats.chars,stats.bytes).." "..sdm_L("Max line")..": "..stats.longest.." ("..sdm_L("Line %d",stats.line)..")"
+        lines[#lines+1]=sdm_L("Draft validation")..": "..tostring(code or (ok and "ok" or "failed"))
+        lines[#lines+1]=sdm_L("Unsaved changes")..": "..sdm_YesNo(entry.text~=text)
     else
-        lines[#lines + 1] = "No macro or script selected."
+        lines[#lines+1]=sdm_L("No macro or script selected.")
     end
     if lastValidationFailure then
-        local failure = lastValidationFailure
-        lines[#lines + 1] = string.format("Last rejected validation this session: %s | type: %s | %d bytes | longest: %d (line %d)", failure.code, failure.kind, failure.bytes, failure.longest, failure.line)
+        lines[#lines+1]=sdm_L("Last rejected validation this session")..": "..sdm_ValidationDetails(lastValidationFailure)
     end
     if sdm_AppendErrorReport then sdm_AppendErrorReport(lines) end
-    lines[#lines + 1] = "Describe the issue and steps; attach the exact Lua error separately if needed."
+    lines[#lines + 1] = sdm_L("Describe the problem and how to reproduce it.")
     return table.concat(lines, "\n")
 end
 
