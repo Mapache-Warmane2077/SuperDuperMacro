@@ -3,7 +3,7 @@
 -- these may include macro source, character names or other private information.
 local files={SuperDuperMacro=true,MacroInterpreter=true,EditorTools=true,Diagnostics=true}
 local maxErrors=20
-local handler,previous,busy,initialized
+local handler,previous,busy,forwarding,initialized
 local function Stamp() return time and time() or 0 end
 local function Version() return tostring(GetAddOnMetadata("SuperDuperMacro","Version") or "1.9.0").." "..tostring(GetAddOnMetadata("SuperDuperMacro","X-Release") or "RC4") end
 function sdm_InitDiagnostics()
@@ -15,23 +15,26 @@ function sdm_InitDiagnostics()
     initialized=true
     return sdm_diagnostics
 end
-local function Locations(source)
+-- A handler can see itself above the real fault. Only the first identifiable
+-- source is evidence of origin. Later SDM frames are context, not attribution.
+local function Locations(source,stack)
     local out,seen={},{}
-    if type(source)~="string" then return out end
-    -- Only exact directory + allowlisted module; not arbitrary user strings.
-    source=source:gsub("\\","/")
-    for file,line in source:gmatch("[Ss]uper[Dd]uper[Mm]acro/([%a]+)%.lua:(%d+)") do
-        if files[file] then
-            local value=file..".lua:"..line
-            if not seen[value] then out[#out+1]=value; seen[value]=true end
-            if #out>=8 then break end
+    if type(source)~="string" then return out,false end
+    for row in source:gsub("\\","/"):gmatch("[^\r\n]+") do
+        local prefix=row:match("^(.-%.lua:%d+)") or row:match("^(.-%.xml:%d+)")
+        if prefix then
+            local file,ext,line=prefix:match("%f[%w_][Ss]uper[Dd]uper[Mm]acro/([%a]+)%.(%a+):(%d+)$")
+            if not (files[file] and (ext=="lua" or (ext=="xml" and file=="SuperDuperMacro"))) then
+                if #out==0 then return out,true end
+            elseif not (stack and file=="Diagnostics") then
+                local value=file.."."..ext..":"..line
+                if not seen[value] then out[#out+1]=value; seen[value]=true end
+                if #out>=8 then break end
+            end
         end
+        if not stack then break end
     end
-    -- XML callback location if included in the engine's error string.
-    for line in source:gmatch("[Ss]uper[Dd]uper[Mm]acro/SuperDuperMacro%.xml:(%d+)") do
-        if #out<8 then out[#out+1]="SuperDuperMacro.xml:"..line; break end
-    end
-    return out
+    return out,false
 end
 local function Category(message)
     message=type(message)=="string" and message:lower() or ""
@@ -46,7 +49,9 @@ end
 -- Testable pure journal update; explicit store avoids recording synthetic errors publicly.
 function sdm_AddDiagnosticRecord(store,message,stack,origin,stamp,version)
     if type(store)~="table" or store.enabled==false then return false end
-    local where=Locations(message); local frames=Locations(stack)
+    local where,external=Locations(message)
+    if external and origin~="queue" and origin~="protected" then return false end
+    local frames=Locations(stack,true)
     if #where==0 and #frames==0 and origin~="queue" and origin~="protected" then return false end
     local location=where[1] or frames[1] or (origin=="protected" and "protected action" or "queued operation")
     local category=origin=="protected" and "protected" or Category(message); local key=version.."/"..location.."/"..category
@@ -55,6 +60,7 @@ function sdm_AddDiagnosticRecord(store,message,stack,origin,stamp,version)
     for i,entry in ipairs(store.errors) do if entry.key==key then found=table.remove(store.errors,i); break end end
     local fresh=not found
     found=found or {key=key,version=version,location=location,category=category,frames=frames,first=stamp,count=0}
+    if #frames>0 then found.frames=frames end
     found.last=stamp; found.count=found.count+1
     store.errors[#store.errors+1]=found
     while #store.errors>maxErrors do table.remove(store.errors,1) end
@@ -80,15 +86,27 @@ local function Install()
     previous=geterrorhandler()
     if type(previous)~="function" then return end
     handler=function(message)
-        if busy then return end
+        if busy then
+            -- A downstream handler may call the current handler again.
+            -- Keep distinct, explicitly located SDM failures without re-forwarding.
+            if forwarding and forwarding~=message then
+                local outer=forwarding
+                forwarding=nil
+                pcall(sdm_RecordInternalError,message)
+                forwarding=outer
+            end
+            return
+        end
         busy=true
-        -- Don't change the existing error UI or swallow other addons' errors.
         pcall(function()
             local stack=type(debugstack)=="function" and debugstack(2,20,20) or ""
             sdm_RecordInternalError(message,stack)
         end)
-        busy=false
-        return previous(message)
+        forwarding=message
+        local ok,result=pcall(previous,message)
+        forwarding,busy=nil,nil
+        if not ok then error(result,0) end
+        return result
     end
     seterrorhandler(handler)
 end
