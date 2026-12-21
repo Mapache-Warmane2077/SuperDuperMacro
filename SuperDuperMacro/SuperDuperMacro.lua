@@ -259,7 +259,7 @@ function sdm_QueueMacroSetup(mTab)
     pendingSetups[mTab] = true
     return sdm_DoOrQueue(function()
         pendingSetups[mTab] = nil
-        if sdm_macros[mTab.ID] == mTab then sdm_SetUpMacro(mTab) end
+        if sdm_macros[mTab.ID] == mTab then return sdm_SetUpMacro(mTab) end
     end)
 end
 
@@ -1733,7 +1733,14 @@ sdm_eventFrame:SetScript("OnEvent", function (self, event, ...)
 		local failures = 0
 		for _, operation in ipairs(queue) do
 			local ok, err = pcall(operation)
-			if not ok then failures = failures + 1; if sdm_RecordInternalError then sdm_RecordInternalError(err, nil, "queue") end; print("SDM: " .. sdm_L("Queued operation failed: %s", tostring(err))) end
+			if not ok then
+				failures = failures + 1
+				if sdm_RecordInternalError then sdm_RecordInternalError(err, nil, "queue") end
+				print("SDM: " .. sdm_L("Queued operation failed: %s", tostring(err)))
+			elseif err==false then
+				-- The setup already reported the specific native slot error.
+				failures = failures + 1
+			end
 		end
 		if failures == 0 then print("SDM: " .. sdm_L("Pending macro operations processed.")) end
 	elseif event=="CHAT_MSG_ADDON" then
