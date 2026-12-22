@@ -11,7 +11,6 @@ Esta versión está pensada para **Wrath of the Lich King 3.3.5a** (compilación
 1. Cierra WoW. Si vas a actualizar, haz una copia de `WTF` y de la carpeta anterior de `SuperDuperMacro`. Conserva tus variables guardadas.
 2. Descarga [SuperDuperMacro_2.0.0.zip](https://github.com/Mapache-Warmane2077/SuperDuperMacro/releases/download/v2.0.0/SuperDuperMacro_2.0.0.zip) y extrae la carpeta `SuperDuperMacro` en `Interface/AddOns`. Si ya la tenías instalada, sustituye la carpeta anterior.
 3. Comprueba que el archivo quede en `Interface/AddOns/SuperDuperMacro/SuperDuperMacro.toc`. El ZIP ya tiene el nombre de carpeta correcto.
-4. Habilita el addon en la selección de personaje. Si participaste en las pruebas, desactiva `SuperDuperMacro_DevTools`. Entra al juego y escribe `/sdm`.
 
 ## Tu primera macro
 
