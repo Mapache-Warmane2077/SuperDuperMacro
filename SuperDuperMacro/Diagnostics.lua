@@ -5,7 +5,7 @@ local files={SuperDuperMacro=true,MacroInterpreter=true,EditorTools=true,Diagnos
 local maxErrors=20
 local handler,previous,busy,forwarding,initialized
 local function Stamp() return time and time() or 0 end
-local function Version() return tostring(GetAddOnMetadata("SuperDuperMacro","Version") or "2.0.0").." "..tostring(GetAddOnMetadata("SuperDuperMacro","X-Release") or "RC6") end
+local function Version() return tostring(GetAddOnMetadata("SuperDuperMacro","Version") or "2.0.0") end
 function sdm_InitDiagnostics()
     if initialized and type(sdm_diagnostics)=="table" then return sdm_diagnostics end
     if type(sdm_diagnostics)~="table" or sdm_diagnostics.schema~=1 then sdm_diagnostics={schema=1,enabled=true,errors={}} end

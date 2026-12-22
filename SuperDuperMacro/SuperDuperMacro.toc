@@ -13,7 +13,7 @@
 ## Author: hypehuman (original), El Mapache Warmane (WotLK update)
 ## X-Maintainer: El Mapache Warmane
 ## Version: 2.0.0
-## X-Release: RC6
+## X-Release: v2.0.0
 ## SavedVariables: sdm_version, sdm_listFilters, sdm_iconSize, sdm_mainContents, sdm_macros, sdm_diagnostics
 Locales\Init.lua
 Locales\enUS.lua

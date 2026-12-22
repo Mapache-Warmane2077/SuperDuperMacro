@@ -295,7 +295,7 @@ local function RunBasicChecks()
 end
 function sdm_RunDiagnostics()
     local ok, err = RunBasicChecks()
-    print("SDM " .. tostring(sdm_version or sdm_qian) .. " RC6" .. (ok and ": " .. sdm_L("Basic self-test passed (ID encoding and macro lengths).") or ": " .. sdm_L("Check failed: %s", tostring(err))))
+    print("SDM " .. tostring(sdm_version or sdm_qian) .. (ok and ": " .. sdm_L("Basic self-test passed (ID encoding and macro lengths).") or ": " .. sdm_L("Check failed: %s", tostring(err))))
     return ok, err
 end
 function sdm_Query(channel, target)
@@ -530,7 +530,7 @@ function sdm_CompareVersions(firstString, secondString)
     return 0
 end
 function sdm_About()
-	print("Super Duper Macro "..tostring(sdm_version or sdm_qian).." RC6 - "..sdm_L("Original author: hypehuman. Updated by El Mapache Warmane for WoW 3.3.5a."))
+	print("Super Duper Macro "..tostring(sdm_version or sdm_qian).." - "..sdm_L("Original author: hypehuman. Updated by El Mapache Warmane for WoW 3.3.5a."))
     print("SDM: /sdm test | /sdm check | /sdm report | /sdm tools | /sdm preview")
 end
 -- WotLK UIDropDownMenu_SetWidth reserves 25 units for the arrow.
@@ -2025,7 +2025,7 @@ function sdm_BuildReport()
     end
     local result = RunBasicChecks()
     local lines = {
-        "Super Duper Macro " .. tostring(sdm_qian or "2.0.0") .. " RC6",
+        "Super Duper Macro " .. tostring(sdm_qian or "2.0.0"),
         sdm_L("Original author: hypehuman. Updated by El Mapache Warmane for WoW 3.3.5a."),
         sdm_L("Client")..": "..version.." | "..sdm_L("Build")..": "..build.." | "..sdm_L("Interface")..": "..interface,
         sdm_L("Locale")..": "..tostring(GetLocale and GetLocale() or sdm_L("Unknown")),

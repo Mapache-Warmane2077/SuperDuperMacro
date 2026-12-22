@@ -1,4 +1,4 @@
-SUPER DUPER MACRO 2.0.0 RC6 — EL MAPACHE WARMANE
+SUPER DUPER MACRO 2.0.0 — EL MAPACHE WARMANE
 WoW Wrath of the Lich King 3.3.5a / build 12340 / Interface 30300
 Original author: hypehuman. WotLK updates by El Mapache Warmane.
 
@@ -6,10 +6,10 @@ INSTALLATION
 Close WoW. Back up WTF and Interface/AddOns/SuperDuperMacro. Replace only
 Interface/AddOns/SuperDuperMacro with the contents of this package. Retain the
 folder name and your existing SavedVariables. No account or character data is
-required. DevTools is optional, separate and NOT required by the public addon.
-This candidate still needs testing in the target game client.
+required. This package runs independently. If you tested a development build,
+disable its separate SuperDuperMacro_DevTools addon before using this package.
 
-RC6 CHANGES
+CHANGES IN 2.0.0
 - Show totals separately from the longest line, with its number and remaining
   or excess bytes. A wrapped line still counts as one line. A 4794-byte macro
   with a maximum line of 744 bytes has 279 bytes left on that line.
@@ -26,8 +26,7 @@ USING SDM
   codes are enUS, esES, deDE, frFR, ruRU, koKR, zhCN, zhTW and ptBR (where
   available). enGB uses enUS and esMX uses esES. English is the fallback.
   Macro and script contents, slash commands and diagnostic identifiers stay
-  unchanged. The client supplies Lua compiler errors. Optional DevTools uses
-  English test messages. TOC notes are localized.
+  unchanged. The client supplies Lua compiler errors. TOC notes are localized.
 - Tools button /sdm tools: Check, Preview, Report, capture toggle, clear errors.
   /sdm preview opens a separate read-only colored preview with line numbers,
   commands/directives/conditions, Lua keywords/strings/numbers/comments and
@@ -78,4 +77,4 @@ VALIDATION / LIMITATIONS
 79 public-only offline checks passed on each of Lua 5.1 and 5.3. The simulator
 cannot verify rendering, native execution, persistence, coexistence with other
 addons, protected actions or the visual GCD in build 12340. Native speakers
-should review wording and check fit. DevTools 0.1.2 is available separately.
+should review wording and check fit.
